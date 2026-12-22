@@ -1,0 +1,12 @@
+Computerized visual field for Oculus Go
+
+This project includes a modified copy of vf-quest (https://github.com/Ash-Pera/vf-quest),
+licensed under the Apache License 2.0. It lives in app/.
+
+Files from vf-quest changed here (December 2026):
+  app/exam.js     operator annulment of stimuli, resume with the trigger, Spanish texts
+  app/xr.js       Spanish voice and texts
+  app/index.html  defaults, date locale, extra scripts
+Files added here: app/sync.js, app/inicio.js, app/es/, server.py, visor.py, monitor.html, tools/
+
+The clips in app/audio/ come from vf-quest, generated with Kokoro v1.0 (Apache-2.0).

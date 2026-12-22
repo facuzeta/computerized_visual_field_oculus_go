@@ -1,0 +1,339 @@
+<style>
+  #setup, .histbar, .del, .asg, #storeUse { display: none !important; }
+  header { position: relative; } #idioma { margin-left: auto; font: inherit; font-size: .9rem; padding: 6px 10px; background: var(--panel2); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; }
+  #cargar .campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  #cargar .campos label { display: flex; flex-direction: column; gap: 5px; font-size: .85rem; color: var(--dim); }
+  #cargar input[name=person], #cargar select { font: inherit; font-size: 1rem; padding: 8px 10px; background: var(--panel2); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; width: 100%; box-sizing: border-box; }
+  #cargar .checks2 { display: flex; gap: 18px; flex-wrap: wrap; margin: 14px 0; font-size: .92rem; } #cargar .btns { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  #vivo .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  #vivo h3 { font-size: .85rem; color: var(--dim); margin: 0 0 6px; font-weight: 600; }
+  #vivo canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 10px; border: 1px solid var(--line); }
+  #vivo .top { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  #vEstado { font-weight: 600; } #vBarra { flex: 1; min-width: 140px; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; } #vBarra i { display: block; height: 100%; width: 0; background: var(--good); }
+  #vivo .btns { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 16px 0 10px; }
+  #vAnular { background: var(--bad); color: #fff; font-weight: 700; font-size: 1rem; padding: 12px 18px; } #vivo button:disabled { opacity: .4; }
+  #vNums { color: var(--dim); font-size: .9rem; font-variant-numeric: tabular-nums; margin: 10px 0; }
+  #vFilas { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; } #vFilas td, #vFilas th { text-align: left; padding: 5px 10px 5px 0; border-top: 1px solid var(--line); height: 34px; } #vFilas th { color: var(--dim); font-weight: 500; }
+  #vFilas tr.nula td { color: var(--dim); text-decoration: line-through; } #vFilas tr.nula td.q { text-decoration: none; } #vFilas button { padding: 3px 10px; font-size: .82rem; }
+</style>
+<select id="idioma" aria-label="Idioma / Language" class="noprint"><option value="es">Español</option><option value="en">English</option></select>
+<section id="cargar">
+  <h2>Próximo examen</h2>
+  <form class="card" id="cForm" autocomplete="off">
+    <div class="campos">
+      <label>Participante<input name="person" maxlength="40" list="cGente" required placeholder="Iniciales o código"></label><datalist id="cGente"></datalist>
+      <label>Ojo<select name="eyes"><option value="R">Derecho</option><option value="L">Izquierdo</option><option value="R,L">Los dos, primero el derecho</option><option value="L,R">Los dos, primero el izquierdo</option></select></label>
+      <label>Tipo<select name="strategy"><option value="screen">Tamizaje · 2 a 4 min por ojo</option><option value="fast">Rápido · unos 9 min por ojo</option><option value="standard">Completo · unos 12 min por ojo</option></select></label>
+      <label>Zona<select name="pattern"><option value="24-2">24-2 · habitual</option><option value="30-2">30-2 · más amplia</option><option value="10-2">10-2 · solo el centro</option></select></label>
+      <label>Tamaño de la luz<select name="size"><option value="III">III · habitual</option><option value="V">V · grande</option></select></label>
+      <label>Idioma del participante<select name="lang"><option value="es">Español</option><option value="en">English</option></select></label>
+    </div>
+    <div class="checks2"><label><input type="checkbox" name="practice"> Práctica antes de empezar</label><label><input type="checkbox" name="fixLarge"> Anillo grande en el centro</label><label><input type="checkbox" name="audio" checked> Sonido y voz</label></div>
+    <div class="btns"><button class="primary">Cargar en el visor</button><span id="cEstado"></span></div>
+  </form>
+</section>
+<section id="vivo">
+  <h2>En vivo</h2>
+  <div class="card">
+    <div class="top"><span id="vEstado">Esperando que empiece un examen en el visor…</span><span id="vBarra"><i></i></span><span id="vPct"></span></div>
+    <div class="cols">
+      <div><h3>Lo que ve el sujeto</h3><canvas id="vVista" width="900" height="900"></canvas></div>
+      <div><h3>Resultado parcial</h3><canvas id="vMapa" width="900" height="900"></canvas></div>
+    </div>
+    <div class="btns"><button id="vAnular" disabled>Movió la vista: anular el último (M)</button><button id="vPausa" disabled>Pausar (P)</button><span id="vAviso" class="hint"></span></div>
+    <div id="vNums"></div>
+    <table id="vFilas"></table>
+    <p class="fine">La vista es una reconstrucción a partir de los datos del visor, no un video. El círculo celeste solo está acá, para ubicar la luz: el sujeto no lo ve.</p>
+  </div>
+</section>
+<script>
+(() => {
+  // ---- idioma del tablero ----
+  // Lo propio está en español y se traduce con EN; lo que dibuja vf-quest está en inglés y se traduce con ES.
+  const EN = {
+    'monitor del Oculus Go': 'Oculus Go monitor', 'Próximo examen': 'Next test', 'Participante': 'Participant', 'Iniciales o código': 'Initials or code', 'Ojo': 'Eye', 'Derecho': 'Right', 'Izquierdo': 'Left',
+    'Los dos, primero el derecho': 'Both, right first', 'Los dos, primero el izquierdo': 'Both, left first', 'Tipo': 'Type', 'Tamizaje · 2 a 4 min por ojo': 'Screening · 2 to 4 min per eye',
+    'Rápido · unos 9 min por ojo': 'Fast · about 9 min per eye', 'Completo · unos 12 min por ojo': 'Full · about 12 min per eye', 'Zona': 'Area', '24-2 · habitual': '24-2 · usual', '30-2 · más amplia': '30-2 · wider',
+    '10-2 · solo el centro': '10-2 · centre only', 'Tamaño de la luz': 'Light size', 'III · habitual': 'III · usual', 'V · grande': 'V · large', 'Idioma del participante': 'Participant language',
+    'Práctica antes de empezar': 'Practice first', 'Anillo grande en el centro': 'Large ring at the centre', 'Sonido y voz': 'Sound and voice', 'Cargar en el visor': 'Send to headset',
+    'En vivo': 'Live', 'Esperando que empiece un examen en el visor…': 'Waiting for a test to start in the headset…', 'Lo que ve el sujeto': 'What the subject sees', 'Resultado parcial': 'Result so far',
+    'Movió la vista: anular el último (M)': 'Looked away: annul the last one (M)', 'Pausar (P)': 'Pause (P)', 'Seguir (P)': 'Resume (P)',
+    'La vista es una reconstrucción a partir de los datos del visor, no un video. El círculo celeste solo está acá, para ubicar la luz: el sujeto no lo ve.': 'This view is rebuilt from the headset data; it is not a video. The light-blue circle is only shown here, to help you find the light: the subject does not see it.',
+    'punto': 'test point', 'busca mancha ciega': 'blind spot search', 'control de fijación': 'fixation check', 'control sin luz': 'no-light check', 'control de atención': 'attention check', 'práctica': 'practice',
+    'apretó antes de tiempo': 'pressed too early', 'apretó sin luz': 'pressed with no light', 'izq': 'left', 'der': 'right', 'abajo': 'down', 'arriba': 'up', 'Examen terminado': 'Test finished', 'Sin señal del visor': 'No signal from headset',
+    '● visto   ◐ reducido   ■ no visto   ○ falta   △ mancha ciega': '● seen   ◐ reduced   ■ not seen   ○ pending   △ blind spot', 'dB por punto   ○ falta   △ mancha ciega': 'dB per point   ○ pending   △ blind spot',
+    'Estímulo': 'Stimulus', 'Dónde': 'Where', 'Respuesta': 'Response', 'apretó': 'pressed', 'no apretó': 'no press', 'anulado: movió la vista': 'annulled: looked away', 'se repite': 'to be repeated', 'descartado: movió la cabeza': 'discarded: head moved',
+    'marcado: movió la vista': 'flagged: looked away', 'enviando…': 'sending…', 'Anular': 'Annul', 'Der': 'R', 'Izq': 'L', 'ojo derecho': 'right eye', 'ojo izquierdo': 'left eye',
+    'El servidor de la Mac no responde': 'The server on the Mac is not responding', 'Terminado': 'Finished', 'EN PAUSA': 'PAUSED', 'Práctica': 'Practice', 'Midiendo': 'Testing', 'Cartel en pantalla': 'Message on screen',
+    'Apretó sin luz en controles': 'Pressed on no-light checks', 'Vio la luz en la mancha ciega': 'Saw the light in the blind spot', 'A destiempo': 'Mistimed presses', 'Descartados por mover la cabeza': 'Discarded for head movement', 'Anulados por vos': 'Annulled by you',
+    'Enviando al visor…': 'Sending to headset…', 'Visor': 'Headset', 'No se pudo enviar': 'Could not send', 'APRETÓ ANTES DE TIEMPO': 'PRESSED TOO EARLY', 'APRETÓ SIN LUZ': 'PRESSED WITH NO LIGHT', 'APRETÓ': 'PRESSED',
+    'No se pudo cargar': 'Could not send', 'Hay cambios sin cargar. En el visor sigue': 'There are changes not sent yet. The headset still has', 'Completá los datos y cargalos': 'Fill in the details and send them',
+    'Hay un examen en curso. Esto vale para el próximo.': 'A test is running. This applies to the next one.', 'Guardado, pero el visor no está conectado. Abrí la página en el visor.': 'Saved, but the headset is not connected. Open the page in the headset.',
+    '✓ Cargado en el visor': '✓ Loaded in the headset', 'Ya puede comenzar.': 'Ready to start.',
+    'Se repiten en los dos': 'Repeated in both', 'Solo en el primero': 'Only in the first', 'Solo en el segundo': 'Only in the second', 'ninguno': 'none', 'Primero': 'First', 'Segundo': 'Second',
+    'Círculo rojo = falló en los dos. Círculo punteado = falló solo en ese. No se cuenta la zona de la mancha ciega.': 'Red circle = missed in both. Dashed circle = missed only in that one. The blind spot area is not counted.',
+    'Que un punto se repita lo hace más creíble, pero no es un diagnóstico; que no se repita tampoco descarta un problema.': 'A repeated point is more credible, but it is not a diagnosis; a point that does not repeat does not rule out a problem either.',
+    'No hay otro tamizaje igual para comparar': 'No matching screening test to compare with',
+    'anulado': 'annulled', 'marcado': 'flagged', 'ya estaba': 'already done', 'no existe': 'not found', 'no se puede anular': 'cannot be annulled', 'tarde: ese punto ya se volvió a medir': 'too late: that point was already measured again',
+    'tarde: ese ojo ya terminó': 'too late: that eye is finished', 'tarde: el examen terminó': 'too late: the test is over', 'no hay un examen en curso': 'no test is running', 'el visor no está puesto': 'the headset is not being worn', 'en pausa': 'paused', 'sigue': 'resumed',
+  };
+  const ES = [
+    ['Home VR visual field test', 'Campo visual casero en VR'], ['Uncalibrated. Not a medical device.', 'Sin calibrar. No es un dispositivo médico.'],
+    ['A trend tool between clinic visits, not a replacement for the clinic test. All values are nominal dB.', 'Sirve para seguir la tendencia entre consultas; no reemplaza el estudio del consultorio. Los dB son aproximados.'],
+    ['A new defect or a clear drop means calling the clinic that day, not re-testing to confirm.', 'Ante un defecto nuevo o una caída clara, llamá al médico ese mismo día; no repitas el test para confirmar.'],
+    ['· stored in this browser only', '· guardado en la carpeta resultados/ de esta Mac'], ['Tests of', 'Exámenes de'], ['Trend of', 'Tendencia de'], ['for pattern', 'para la zona'],
+    ['home VR perimetry, uncalibrated, not a medical device', 'campimetría casera en VR, sin calibrar, no es un dispositivo médico'],
+    [/dB scale assumes (\S+) cd\/m² peak and/, 'la escala en dB supone un pico de $1 cd/m² y'], ['Right eye: trend', 'Ojo derecho: tendencia'], ['Left eye: trend', 'Ojo izquierdo: tendencia'],
+    [/at each point over (\d+) tests, dB per year/, 'en cada punto a lo largo de $1 exámenes, dB por año'], [/at each point over (\d+) tests, dB per test/, 'en cada punto a lo largo de $1 exámenes, dB por examen'],
+    ['Coloured where the fitted change is at least 3 dB and clear of the scatter.', 'En color donde el cambio es de al menos 3 dB y supera la variación normal.'],
+    ['Right eye', 'Ojo derecho'], ['Left eye', 'Ojo izquierdo'], ['blind spot map', 'mapa de la mancha ciega'], [/measurable (\S+) dB at assumed peak (\S+) cd\/m²/, 'mide $1 dB con un pico supuesto de $2 cd/m²'],
+    [' · screening', ' · tamizaje'], ['standard ZEST', 'completo (ZEST)'], ['fast ZEST', 'rápido (ZEST)'], ['no person assigned', 'sin persona asignada'], [/eye (\d) of (\d) \(/, 'ojo $1 de $2 ('], [', alternating)', ', alternando)'],
+    [/^Mean sensitivity/, 'Sensibilidad media'], [/^Points at floor/, 'Puntos en el mínimo'], [', excl. blind spot', ', sin la mancha ciega'], [/^Seen$/, 'Vistos'], [/^Reduced \/ not seen$/, 'Reducidos / no vistos'],
+    ['Change vs your baseline', 'Cambio respecto de tu base'], [/dB mean · (\d+) tests/, 'dB de media · $1 exámenes'], [/^General shift$/, 'Cambio general'], ['Points locally worse', 'Puntos que empeoraron'], [/^of (\d+) · (\d+) better$/, 'de $1 · $2 mejoraron'], [/^of (\d+)$/, 'de $1'],
+    ['Blind spot area', 'Área de la mancha ciega'], ['deg² · centre', 'grados² · centro'], [/^Duration$/, 'Duración'], [/^Fixation losses$/, 'Pérdidas de fijación'], ['monitoring off', 'sin control'], [/^False positives$/, 'Falsos positivos'], [/^False negatives$/, 'Falsos negativos'], [/^Unprompted presses$/, 'Apretó sin luz'], ['not measured', 'sin medir'],
+    [/^Change figures are against.*$/, 'Los cambios se comparan con tus propios exámenes anteriores, no con una base normal por edad: no son el MD ni el PSD del consultorio. El cambio general es la parte que comparte todo el campo (brillo, lentes empañadas, un día de cansancio); un punto empeoró cuando cayó, además de eso, más del doble de su propia variación entre exámenes.'],
+    ['Left half', 'Mitad izquierda'], ['Right half', 'Mitad derecha'], ['Upper half', 'Mitad superior'], ['Lower half', 'Mitad inferior'],
+    ['● seen at the screening level · ◐ seen only at brightest · ■ not seen at brightest.', '● visto con la luz normal · ◐ visto solo con la más brillante · ■ no visto ni con la más brillante.'],
+    [/Sensitivity, nominal dB\. Red (\S+) = not seen at brightest\. Orange = beside the blind spot, △ = blind spot found\./, 'Sensibilidad, dB aproximados. Rojo $1 = no visto ni con la más brillante. Naranja = junto a la mancha ciega, △ = mancha ciega encontrada.'],
+    ['Small dots = edge points at 2° (green seen, red not seen).', 'Puntos chicos = bordes cada 2° (verde visto, rojo no visto).'], ['Grey dot = retested, mean of two shown.', 'Punto gris = medido dos veces, se muestra la media.'],
+    ['Greyscale of the same values. Black = not seen at brightest.', 'Los mismos valores en grises. Negro = no visto ni con la más brillante.'],
+    ['No person assigned: this test is not compared with any other until it is assigned (History, person column).', 'Sin persona asignada: este examen no se compara con ningún otro.'],
+    ['Blind spot not located: fixation monitoring was off for this eye.', 'No se encontró la mancha ciega: en este ojo no se controló la fijación.'],
+    ['Temporal field around the blind spot is at floor: the blind-spot method cannot detect fixation loss here.', 'La zona alrededor de la mancha ciega está en el mínimo: acá no se puede detectar la pérdida de fijación.'],
+    [/Test incomplete: (\d+) of (\d+) points finished\./, 'Examen incompleto: $1 de $2 puntos terminados.'], [/Blind spot was re-located (\d+) times? after consecutive fixation losses\./, 'Se volvió a buscar la mancha ciega $1 vez/veces, tras pérdidas de fijación seguidas.'],
+    [/(\d+) presentations? (?:was|were) repeated because the head was moving\./, '$1 luces se repitieron porque se movió la cabeza.'], [/(\d+) presentation\(s\) annulled and repeated: the subject reported looking away from the centre\./, '$1 luces anuladas y repetidas: el sujeto avisó que movió la vista del centro.'],
+    [/Started from the previous test \((.*?)\): biased toward "no change"\./, 'Partió del examen anterior ($1): tiende a mostrar "sin cambios".'],
+    [/Blind spot (found|map centre) (\S+)° (above|below) the expected position: possibly the headset sits tilted on the face, or fixation is off\. Refit the headset and compare with the other eye(, or run a blind-spot map)?\./, (m, a, g, d) => `Mancha ciega ${g}° por ${d === 'above' ? 'encima' : 'debajo'} de lo esperado: puede que el visor esté inclinado o que la vista no estuviera en el centro. Acomodá el visor y compará con el otro ojo.`],
+    [/Top row \(27°\) uniformly (\S+) dB below the row under it: .*?repeat\./, 'La fila de arriba (27°) está $1 dB por debajo de la siguiente: puede ser el párpado, la ceja o el borde de la lente. Acomodá el visor y repetí.'], ['(checked on viewing)', '(revisado al abrirlo)'],
+    [/Scale limits: the (\S+) dB floor rests on an assumed (\S+) cd\/m² peak and (.*?), neither measured; 40 dB is (\S+) and 36 dB (\S+) display steps above the background, so the top of the scale depends on dithering and panel linearity\./, 'Límites de la escala: el mínimo de $1 dB supone un pico de $2 cd/m² y $3, sin medir ninguno; 40 dB está $4 pasos de pantalla sobre el fondo y 36 dB, $5, así que la parte alta de la escala depende del panel.'],
+    [/Mean and floor count leave out the (\d+) grid points at the physiological blind spot \((.*?)\); the maps show them\./, 'La media y el conteo del mínimo no incluyen los $1 puntos de la mancha ciega normal ($2); los mapas sí los muestran.'],
+    ['False positives: ≤ is the upper end of the 95% Clopper-Pearson interval.', 'Falsos positivos: ≤ es el límite superior del intervalo de 95% (Clopper-Pearson).'], ['Unprompted presses: presses with no stimulus, between trials or after the response window.', 'Apretó sin luz: entre estímulos o después del tiempo de respuesta.'],
+    [/Mean counts floor points as (\S+) dB/, 'En la media, los puntos en el mínimo cuentan como $1 dB'], [/(\d+) presentations/, '$1 estímulos'], [/(\d+) at ceiling/, '$1 en el máximo'], [/(\d+) retested/, '$1 medidos dos veces'], [/(\d+) edge points/, '$1 puntos de borde'], ['peak head speed', 'velocidad máxima de la cabeza'], [/(\d+) untimely presses/, '$1 veces a destiempo'],
+    ['median reaction', 'reacción mediana'], [/head roll (\S+) \(SD (\S+)\), pitch/, 'cabeza ladeada $1 (DE $2), inclinada'], ['IPD', 'distancia entre pupilas'], [/practice \((\w)\) (\S+) seen/, 'práctica ($1) $2 vistos'], ['blank pressed', 'apretó sin luz'], ['display check', 'control de pantalla'], ['levels disagree', 'los niveles no coinciden'], ['trial log dropped (storage cap)', 'registro de estímulos descartado por espacio'],
+    [/display field L (\S+) R (\S+) U (\S+) D (\S+), (\S+) px\/deg, foveation/, 'campo de la pantalla izq. $1 der. $2 arr. $3 ab. $4, $5 px/grado, foveación'], ['not settable', 'no configurable'], ['points outside display', 'puntos fuera de la pantalla'],
+    ['Compare with', 'Comparar con'], [/^none$/, 'ninguno'], [/^my baseline · (\d+) earlier tests$/, 'mi base · $1 exámenes anteriores'], ['my baseline, general shift removed', 'mi base, sin el cambio general'], ['different settings', 'otra configuración'], ['Export JSON', 'Exportar JSON'], ['Export CSV', 'Exportar CSV'], ['Print / save as PDF', 'Imprimir / guardar PDF'],
+    [/^Local change from your baseline, dB, after removing a whole-field shift of (\S+) dB\..*$/, 'Cambio local respecto de tu base, dB, sin un cambio general de $1 dB. En color donde supera el doble de tu propia variación en ese punto (al menos 3 dB); por azar pasa en 1 de cada 20. Rojo = más bajo ahora, azul = más alto.'],
+    [/^Change from your baseline \(mean of (\d+) earlier tests\).*$/, 'Cambio respecto de tu base (media de $1 exámenes anteriores), dB. En color donde supera el doble de tu propia variación en ese punto (al menos 3 dB). Rojo = más bajo ahora, azul = más alto.'],
+    [/^Change since (.*?), dB\. Red.*$/, 'Cambio desde el $1, dB. Rojo = más bajo ahora, azul = más alto (4 dB o más). * = uno de los valores está en el mínimo, así que el cambio es un límite.'],
+    ['mean change vs earlier tests, dB', 'cambio medio respecto de los anteriores, dB'], ['local change, general shift removed vs earlier tests, dB', 'cambio local, sin el general, respecto de los anteriores, dB'], ['mean change vs baseline', 'cambio medio respecto de la base'], ['local change vs baseline', 'cambio local respecto de la base'],
+    [/^whole field mean, nominal dB/, 'media de todo el campo, dB aproximados'], [/^(left|right|upper|lower) half mean, nominal dB/, (m, h) => `media de la mitad ${{ left: 'izquierda', right: 'derecha', upper: 'superior', lower: 'inferior' }[h]}, dB aproximados`],
+    [/^whole field$/, 'todo el campo'], [/^left half$/, 'mitad izquierda'], [/^right half$/, 'mitad derecha'], [/^upper half$/, 'mitad superior'], [/^lower half$/, 'mitad inferior'], ['● right', '● derecho'], ['● left', '● izquierdo'], ['hollow = simulated', 'hueco = simulado'],
+    ['left field', 'campo izquierdo'], ['right field', 'campo derecho'], ['blind spot located here', 'mancha ciega encontrada acá'], [/^blind spot$/, 'mancha ciega'], [/^seen$/, 'visto'], [/^relative$/, 'reducido'], [/^absolute$/, 'no visto'], [/retested: (\S+) then (\S+) dB/, 'medido dos veces: $1 y $2 dB'], [/baseline (\S+) dB, your SD here/, 'base $1 dB, tu variación acá'], [/^edge point/, 'punto de borde'], [/: not seen$/, ': no visto'],
+    [/(\d+) at floor$/, '$1 en el mínimo'], [/^Results$/, 'Resultados'], [/^History$/, 'Historial'], [/^View$/, 'Ver'], [/^simulated$/, 'simulado'], [/^incomplete$/, 'incompleto'], [/^unassigned/, 'sin asignar'],
+    ['No stored tests yet. Results appear here after each run.', 'Todavía no hay exámenes guardados. Aparecen acá al terminar.'], ['Unassigned tests may come from more than one person, so they get no trend. Assign each to a person in the table.', 'Los exámenes sin asignar pueden ser de distintas personas, así que no tienen tendencia.'],
+  ];
+  let LANG = localStorage.getItem('vfIdioma') === 'en' ? 'en' : 'es';
+  const T = s => LANG === 'en' && EN[s] || s;
+  const aEs = s => { for (const [a, b] of ES) s = s.replace(a, b); return s; };
+  const ORIG = new WeakMap(), PROPIO = '#cargar, #vivo, header .sub', SIN = '#histPerson, #cGente, #idioma, select.asg, script, style, #vEstado, #vPct, #vNums, #vAviso, #cEstado, #vFilas, #vPausa';
+  function traducir(raiz) {
+    const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT); let n; const nodos = [];
+    while ((n = w.nextNode())) nodos.push(n);
+    for (n of nodos) {
+      const p = n.parentElement; if (!n.data.trim() || !p || p.closest(SIN)) continue;
+      if (!ORIG.has(n)) ORIG.set(n, n.data);
+      const o = ORIG.get(n), t = o.trim(), r = p.closest(PROPIO) ? T(t) : LANG === 'es' ? aEs(t) : t;
+      const v = o.replace(t, () => r); if (n.data !== v) n.data = v;
+    }
+  }
+  function ponerIdioma(l) {
+    LANG = l; localStorage.setItem('vfIdioma', l); $('idioma').value = l; document.documentElement.lang = l; window.VF_LOCALE = l === 'es' ? 'es-AR' : 'en-US';
+    $('cForm').elements.person.placeholder = T('Iniciales o código'); sigFilas = ''; avisoCmd = null;
+    showResults(current, false); renderHist(); traducir(document.querySelector('main'));
+  }
+  // los mapas y la lista se redibujan solos: se traduce cada bloque nuevo
+  const obs = new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) traducir(n); })));
+  for (const id of ['cargar', 'vivo']) document.querySelector('main').insertBefore($(id), $('results'));
+  document.querySelector('header .sub').textContent = 'monitor del Oculus Go';
+  document.querySelector('header').appendChild($('idioma')); $('idioma').onchange = () => ponerIdioma($('idioma').value);
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const TIPO = { zest: 'punto', bs: 'busca mancha ciega', fl: 'control de fijación', fp: 'control sin luz', fn: 'control de atención', practice: 'práctica', early: 'apretó antes de tiempo', unprompted: 'apretó sin luz' };
+  const LIM = 30;   // grados a cada lado
+  let D = null, luz = null, luzKey = '', apreto = null, nFilas = -1, sesion = null, sigFilas = '', avisoCmd = null, enLinea = true;
+  const enCurso = () => D && D.snap && !D.snap.ended && D.age < 4;
+  const X = x => 450 + x / LIM * 450, Y = y => 450 - y / LIM * 450;
+
+  // último estímulo mostrado, incluido el que todavía espera respuesta
+  function ultimo() {
+    if (!enCurso()) return null;
+    const t = D.snap.trial;
+    if (t && !D.snap.practice && !t.off && t.type !== 'fp') return { stage: t.stage, id: t.id, x: t.x, y: t.y };
+    for (let k = D.rows.length - 1; k >= 0; k--) { const r = D.rows[k]; if (r.id && r.type !== 'fp') return r.practice || r.void || r.moved ? null : r; }
+    return null;
+  }
+  const pos = r => r.x === null || r.x === undefined ? '' : `${Math.abs(r.x)}° ${T(r.x < 0 ? 'izq' : 'der')}, ${Math.abs(r.y)}° ${T(r.y < 0 ? 'abajo' : 'arriba')}`;
+
+  function vista() {
+    const g = $('vVista').getContext('2d'), s = D && D.snap, now = performance.now();
+    g.fillStyle = s ? '#5a5a5a' : '#222'; g.fillRect(0, 0, 900, 900);
+    if (!s) return;
+    if (s.message) {
+      g.fillStyle = '#fff'; g.font = '26px system-ui'; g.textAlign = 'center';
+      const lines = []; s.message.split('\n').forEach(l => { let c = ''; l.split(' ').forEach(w => { if (g.measureText(c + w).width > 800) { lines.push(c); c = ''; } c += w + ' '; }); lines.push(c); });
+      lines.forEach((l, i) => g.fillText(l, 450, 450 + (i - lines.length / 2) * 36));
+    }
+    if (s.fixation) { g.fillStyle = '#ff8010'; g.beginPath(); g.arc(450, 450, 5, 0, 7); g.fill(); }
+    if (luz && now - luz.t < 700 && !s.message) {   // la luz dura 0,2 s: acá se deja un poco más para poder verla
+      const k = 1 - (now - luz.t) / 700;
+      g.fillStyle = `rgba(255,255,255,${k})`; g.beginPath(); g.arc(X(luz.x), Y(luz.y), Math.max(5, luz.size / 2 / LIM * 450), 0, 7); g.fill();
+      g.strokeStyle = `rgba(110,200,255,${k})`; g.lineWidth = 3; g.beginPath(); g.arc(X(luz.x), Y(luz.y), 24, 0, 7); g.stroke();
+    }
+    if (apreto && now - apreto.t < 900) {
+      g.fillStyle = apreto.ok ? '#1c9c55' : '#c0392b'; g.fillRect(0, 836, 900, 64);
+      g.fillStyle = '#fff'; g.font = 'bold 30px system-ui'; g.textAlign = 'center'; g.fillText(apreto.txt, 450, 878);
+    }
+    if (!enCurso()) { g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, 0, 900, 900); g.fillStyle = '#fff'; g.font = 'bold 34px system-ui'; g.textAlign = 'center'; g.fillText(T(s.ended ? 'Examen terminado' : 'Sin señal del visor'), 450, 450); }
+  }
+
+  function mapa() {
+    const g = $('vMapa').getContext('2d'), s = D && D.snap;
+    g.fillStyle = css('--map') || '#111'; g.fillRect(0, 0, 900, 900);
+    g.strokeStyle = css('--line'); g.lineWidth = 2; g.beginPath(); g.moveTo(0, 450); g.lineTo(900, 450); g.moveTo(450, 0); g.lineTo(450, 900); g.stroke();
+    if (!s) return;
+    const col = { seen: css('--good'), relative: css('--warn'), absolute: css('--bad') }, screen = D.strategy === 'screen', act = s.trial;
+    s.points.forEach(([x, y, st, cat, est, flag]) => {
+      const px = X(x), py = Y(y);
+      if (st === 1 && !screen) {
+        g.fillStyle = flag === 'floor' ? col.absolute : css('--fg'); g.font = '26px system-ui'; g.textAlign = 'center'; g.fillText(flag === 'floor' ? '<' + s.floorDb : est, px, py + 9);
+      } else if (st === 1) {
+        g.fillStyle = col[cat] || css('--dim'); g.strokeStyle = g.fillStyle; g.lineWidth = 3;
+        if (cat === 'absolute') g.fillRect(px - 13, py - 13, 26, 26);
+        else { g.beginPath(); g.arc(px, py, 13, cat === 'relative' ? Math.PI / 2 : 0, cat === 'relative' ? Math.PI * 1.5 : 7); g.fill(); g.beginPath(); g.arc(px, py, 13, 0, 7); g.stroke(); }
+      } else { g.strokeStyle = st === 2 ? css('--warn') : css('--dim'); g.lineWidth = 2; g.setLineDash(st === 2 ? [5, 4] : []); g.beginPath(); g.arc(px, py, st === 2 ? 11 : 5, 0, 7); g.stroke(); g.setLineDash([]); }
+    });
+    if (s.bs && s.bs.x !== null) { const px = X(s.bs.x), py = Y(s.bs.y); g.strokeStyle = css('--accent'); g.lineWidth = 3; g.beginPath(); g.moveTo(px, py - 12); g.lineTo(px + 12, py + 9); g.lineTo(px - 12, py + 9); g.closePath(); g.stroke(); }
+    if (act && act.x !== undefined && !s.practice) { g.strokeStyle = '#6ec8ff'; g.lineWidth = 3; g.beginPath(); g.arc(X(act.x), Y(act.y), 24, 0, 7); g.stroke(); }
+    g.fillStyle = css('--dim'); g.font = '20px system-ui'; g.textAlign = 'center';
+    g.fillText(T(screen ? '● visto   ◐ reducido   ■ no visto   ○ falta   △ mancha ciega' : 'dB por punto   ○ falta   △ mancha ciega'), 450, 885);
+  }
+
+  function filas() {
+    const cmds = D.commands, pend = new Set(cmds.filter(c => c.kind === 'annul' && c.result === null).map(c => c.stage + ':' + c.trial));
+    const last = D.rows.slice(-12).reverse(), sig = JSON.stringify([last, [...pend], enCurso()]);
+    if (sig === sigFilas) return; sigFilas = sig;
+    $('vFilas').innerHTML = `<tr><th>${T('Ojo')}</th><th>${T('Estímulo')}</th><th>${T('Dónde')}</th><th>${T('Respuesta')}</th><th></th></tr>` + last.map(r => {
+      const luzNo = ['fp', 'early', 'unprompted'].includes(r.type), resp = r.type === 'early' || r.type === 'unprompted' ? '—' : r.seen ? T('apretó') + (r.rt ? ` · ${Number(r.rt)} ms` : '') : T('no apretó');
+      const fin = r.void ? T(r.why === 'fix' ? 'anulado: movió la vista' : r.why === 'dep' ? 'se repite' : 'descartado: movió la cabeza') : r.moved ? T('marcado: movió la vista') : pend.has(r.stage + ':' + r.id) ? T('enviando…')
+        : r.id && !luzNo && !r.practice && enCurso() ? `<button data-s="${Number(r.stage)}" data-t="${Number(r.id)}">${T('Anular')}</button>` : '';
+      return `<tr class="${r.void ? 'nula' : ''}"><td>${T(r.eye === 'R' ? 'Der' : 'Izq')}</td><td>${esc(T(TIPO[r.type] || r.type))}</td><td>${luzNo ? '' : esc(pos(r))}</td><td>${resp}</td><td class="q">${fin}</td></tr>`;
+    }).join('');
+  }
+
+  function textos() {
+    const s = D.snap, on = enCurso(), c = s.c, ojo = T(s.eye === 'R' ? 'ojo derecho' : 'ojo izquierdo');
+    const hechos = s.points.filter(p => p[2] === 1).length, tot = s.points.length, pct = tot ? Math.round(100 * hechos / tot) : 0;
+    $('vEstado').textContent = !enLinea ? T('El servidor de la Mac no responde') : s.ended ? T('Terminado') : !on ? T('Sin señal del visor') : T(s.paused ? 'EN PAUSA' : s.inTest ? (s.practice ? 'Práctica' : 'Midiendo') : 'Cartel en pantalla') + (s.eye ? ' · ' + ojo : '') + (D.person ? ' · ' + D.person : '');
+    $('vBarra').firstChild.style.width = pct + '%'; $('vPct').textContent = tot ? `${pct}% (${hechos}/${tot})` : '';
+    if (c) $('vNums').textContent = [['Apretó sin luz en controles', c.fpPos + '/' + c.fp], ['Vio la luz en la mancha ciega', c.flPos + '/' + c.fl], ['A destiempo', c.untimely], ['Descartados por mover la cabeza', c.headVoid], ['Anulados por vos', c.fixVoid]].map(([k, v]) => T(k) + ': ' + v).join(' · ');
+    const u = ultimo(); $('vAnular').disabled = !u;
+    $('vPausa').disabled = !(on && s.inTest); $('vPausa').textContent = T(s.paused ? 'Seguir (P)' : 'Pausar (P)');
+    const cmd = D.commands[D.commands.length - 1];
+    if (cmd && avisoCmd !== cmd.id + '' + cmd.result) { avisoCmd = cmd.id + '' + cmd.result; $('vAviso').textContent = cmd.result === null ? T('Enviando al visor…') : T('Visor') + ': ' + T(cmd.result); }
+  }
+
+  async function orden(o) {
+    try {
+      const r = await fetch('/command', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ session: D.session }, o)) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+    } catch (e) { $('vAviso').textContent = T('No se pudo enviar') + ': ' + e.message; }
+  }
+  const anular = () => { const u = ultimo(); if (u) orden({ kind: 'annul', stage: u.stage, trial: u.id }); };
+  const pausa = () => { if (!$('vPausa').disabled) orden({ kind: D.snap.paused ? 'resume' : 'pause' }); };
+  $('vAnular').onclick = anular; $('vPausa').onclick = pausa;
+  $('vFilas').onpointerdown = ev => { const b = ev.target.closest('button'); if (b) { b.disabled = true; orden({ kind: 'annul', stage: +b.dataset.s, trial: +b.dataset.t }); } };
+  document.addEventListener('keydown', ev => {
+    if (ev.repeat || ev.metaKey || ev.ctrlKey || ev.altKey || /INPUT|SELECT|TEXTAREA/.test(ev.target.tagName)) return;
+    if (ev.key.toLowerCase() === 'm') anular(); else if (ev.key.toLowerCase() === 'p') pausa();
+  });
+
+  // ---- carga del próximo examen ----
+  const F = $('cForm'), TILDES = ['practice', 'fixLarge', 'audio'], CAMPOS = ['person', 'eyes', 'strategy', 'pattern', 'size', 'lang'];
+  let cargado = false, errCarga = '';
+  const leer = () => { const c = {}; CAMPOS.forEach(k => c[k] = F.elements[k].value.trim()); TILDES.forEach(k => c[k] = F.elements[k].checked); return c; };
+  F.oninput = () => { errCarga = ''; };
+  F.onsubmit = async ev => {
+    ev.preventDefault();
+    try { const r = await fetch('/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(leer()) }); if (!r.ok) throw new Error('HTTP ' + r.status); errCarga = ''; F.elements.person.blur(); }
+    catch (e) { errCarga = T('No se pudo cargar') + ': ' + e.message; }
+  };
+  function carga(d) {
+    const c = d.config || {}; if (c.v && !c.lang) c.lang = 'es';
+    const h = d.headset, f = leer();
+    if (!cargado) { cargado = true; if (c.v) { CAMPOS.forEach(k => F.elements[k].value = c[k]); TILDES.forEach(k => F.elements[k].checked = c[k]); } return; }
+    const igual = c.v && CAMPOS.concat(TILDES).every(k => c[k] === f[k]), midiendo = d.snap && !d.snap.ended && d.age < 4;
+    const [txt, col] = errCarga ? [errCarga, '--bad'] : !igual ? [c.v ? T('Hay cambios sin cargar. En el visor sigue') + ': ' + c.person : T('Completá los datos y cargalos'), '--warn']
+      : midiendo ? [T('Hay un examen en curso. Esto vale para el próximo.'), '--dim']
+      : !h || h.age > 8 ? [T('Guardado, pero el visor no está conectado. Abrí la página en el visor.'), '--warn']
+      : h.v !== c.v ? [T('Enviando al visor…'), '--dim'] : [T('✓ Cargado en el visor') + ': ' + c.person + '. ' + T('Ya puede comenzar.'), '--good'];
+    $('cEstado').textContent = txt; $('cEstado').style.color = `var(${col})`;
+  }
+
+  async function tick() {
+    try {
+      const d = await (await fetch('/live')).json(); enLinea = true; carga(d);
+      if (d.session && d.snap) {
+        const t = d.snap.trial, now = performance.now();
+        if (d.session !== sesion) { sesion = d.session; nFilas = d.rows.length; luzKey = ''; }
+        if (t && t.type !== 'fp' && t.stage + ':' + t.id !== luzKey) { luzKey = t.stage + ':' + t.id; luz = { x: t.x, y: t.y, size: t.size, t: now }; }
+        d.rows.slice(nFilas).forEach(r => { if (r.seen) apreto = { t: now, ok: !!r.id && r.type !== 'fp', txt: r.type === 'early' ? T('APRETÓ ANTES DE TIEMPO') : r.type === 'unprompted' || r.type === 'fp' ? T('APRETÓ SIN LUZ') : T('APRETÓ') + (r.rt ? ` · ${r.rt} ms` : '') }; });
+        nFilas = d.rows.length; D = d;
+      }
+    } catch (e) { enLinea = false; }
+    if (D) { filas(); textos(); mapa(); }
+    else { $('vEstado').textContent = T(enLinea ? 'Esperando que empiece un examen en el visor…' : 'El servidor de la Mac no responde'); $('vPausa').textContent = T('Pausar (P)'); }
+    setTimeout(tick, 120);
+  }
+  // ---- comparar tamizajes: misma persona, ojo, zona y configuración ----
+  const falla = p => !p.nearBlindSpot && (p.cat === 'relative' || p.cat === 'absolute');
+  function mapaMarcado(r, propios, ambos) {
+    const G = geom(r), k = 420 / (2 * G.half), aro = (p, rep) => `<circle cx="${20 + (p.x - G.cx + G.half) * k}" cy="${20 + (G.cy + G.half - p.y) * k}" r="13" fill="none" stroke="${rep ? 'var(--bad)' : 'var(--dim)'}" stroke-width="${rep ? 3 : 1.5}"${rep ? '' : ' stroke-dasharray="4 3"'}/>`;
+    return mapSvg(r, 'num').replace('</svg>', ambos.map(p => aro(p, true)).concat(propios.map(p => aro(p, false))).join('') + '</svg>');
+  }
+  function comparar(card, a, b) {
+    card.querySelectorAll('.cmpT').forEach(n => n.remove()); if (!b) return;
+    const [u, v] = a.startedAt < b.startedAt ? [a, b] : [b, a], fu = u.points.filter(falla), fv = v.points.filter(falla), en = (l, p) => l.some(q => q.x === p.x && q.y === p.y);
+    const ambos = fu.filter(p => en(fv, p)), su = fu.filter(p => !en(fv, p)), sv = fv.filter(p => !en(fu, p));
+    const fila = (t, l) => `<p class="fine"><b>${T(t)}: ${l.length || T('ninguno')}</b>${l.length ? ' · ' + l.map(pos).join(' · ') : ''}</p>`;
+    const fig = (t, r, l) => `<figure>${mapaMarcado(r, l, ambos)}<figcaption>${T(t)} · ${esc(fmtDate(r.startedAt))}</figcaption></figure>`;
+    const d = document.createElement('div'); d.className = 'cmpT';
+    d.innerHTML = `<div class="maps">${fig('Primero', u, su)}${fig('Segundo', v, sv)}</div>${fila('Se repiten en los dos', ambos)}${fila('Solo en el primero', su)}${fila('Solo en el segundo', sv)}<p class="fine">${T('Círculo rojo = falló en los dos. Círculo punteado = falló solo en ese. No se cuenta la zona de la mancha ciega.')} ${T('Que un punto se repita lo hace más creíble, pero no es un diagnóstico; que no se repita tampoco descarta un problema.')}</p>`;
+    card.querySelector('.actions').after(d);
+  }
+  const mostrar = window.showResults;
+  window.showResults = (list, scroll) => {
+    mostrar(list, scroll);
+    document.querySelectorAll('#results .eye').forEach(card => {
+      const r = list[+card.dataset.idx], sel = card.querySelector('.cmp'); if (stratOf(r) !== 'screen') return;
+      const otros = !personOf(r) ? [] : loadHist().filter(h => h.startedAt !== r.startedAt && personOf(h) === personOf(r) && h.eye === r.eye && h.pattern === r.pattern && stratOf(h) === 'screen' && h.complete && sameSetup(h, r)).sort((a, b) => a.startedAt < b.startedAt ? 1 : -1);
+      if (!otros.length) { sel.options[0].textContent = T('No hay otro tamizaje igual para comparar'); sel.disabled = true; return; }
+      otros.forEach(h => sel.add(new Option(fmtDate(h.startedAt), h.startedAt)));
+      sel.onchange = () => comparar(card, r, otros.find(h => h.startedAt === sel.value));
+    });
+  };
+  for (const id of ['results', 'history']) obs.observe($(id), { childList: true, subtree: true });
+  ponerIdioma(LANG);
+  mapa(); tick();
+  (function dibujar() { vista(); requestAnimationFrame(dibujar); })();
+
+  // ---- exámenes guardados: salen de resultados/, no del navegador, y desde acá no se modifican ----
+  let RECORDS = [], firma = '';
+  window.loadHist = () => JSON.parse(JSON.stringify(RECORDS));
+  window.saveHist = () => false;
+  async function refrescar() {
+    try {
+      const txt = await (await fetch('/history')).text();
+      if (txt !== firma) {
+        firma = txt; RECORDS = JSON.parse(txt).sort((a, b) => a.startedAt < b.startedAt ? -1 : 1);
+        const last = RECORDS[RECORDS.length - 1];
+        if (last) $('histPerson').dataset.v = last.person || '';
+        const mine = last ? RECORDS.filter(r => personOf(r) === personOf(last)) : [];
+        showResults(['R', 'L'].map(e => mine.filter(r => r.eye === e).pop()).filter(Boolean), false);
+        renderHist();
+        $('cGente').innerHTML = [...new Set(RECORDS.map(r => r.person).filter(Boolean))].map(n => `<option value="${esc(n)}">`).join('');
+      }
+    } catch (e) { /* servidor detenido: se reintenta */ }
+    setTimeout(refrescar, 3000);
+  }
+  refrescar();
+})();
+</script>

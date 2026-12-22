@@ -1,0 +1,13 @@
+# datos de las personas: nunca van al repositorio
+resultados/
+config.json
+# claves y certificado locales
+certs/
+# material de terceros
+*.zip
+*.pdf
+# voces de macOS: su licencia no permite redistribuirlas (se generan con tools/voces_macos.mjs)
+app/es/audio/*.mp3
+app/audio/resume.mp3
+__pycache__/
+.DS_Store
