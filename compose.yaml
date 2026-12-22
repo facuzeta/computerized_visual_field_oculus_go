@@ -1,0 +1,19 @@
+services:
+  vf:
+    build: .
+    image: computerized-visual-field
+    init: true
+    user: "${VF_UID:-1000}:${VF_GID:-1000}"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      VF_IP: "${VF_IP:?set VF_IP to the IP of this computer, or run ./docker.sh}"
+      VF_PORT: "${VF_PORT:-8443}"
+      VF_MONITOR_PORT: "${VF_MONITOR_PORT:-8080}"
+    ports:
+      - "${VF_PORT:-8443}:${VF_PORT:-8443}"                             # visor: red local
+      - "127.0.0.1:${VF_MONITOR_PORT:-8080}:${VF_MONITOR_PORT:-8080}"   # monitor: solo esta computadora
+    volumes:
+      - ./resultados:/data/resultados
+      - ./certs:/data/certs
+      - ./app:/srv/vf/app:ro

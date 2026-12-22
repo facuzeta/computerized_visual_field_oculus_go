@@ -40,6 +40,18 @@ python3 server.py
 
 Las voces en español no se incluyen, por su licencia. En una Mac se generan con `node tools/voces_macos.mjs` (requiere ffmpeg). Los textos funcionan igual sin ellas.
 
+### Con Docker
+
+No hay que instalar nada más. En macOS o Linux:
+
+```
+./docker.sh
+```
+
+Busca la IP de tu computadora, arranca el servidor en segundo plano y muestra las dos direcciones. Se apaga con `./docker.sh down`. En Windows (sin probar), en PowerShell y con tu propia IP: `$env:VF_IP="192.168.1.20"; docker compose up --build`.
+
+Los resultados quedan en `resultados/`, fuera del contenedor. Si cambia tu IP, volvé a correr `./docker.sh`. Usá el `compose.yaml` incluido y no un `docker run -p 8080:8080` suelto, que dejaría los resultados a la vista de tu red.
+
 ## Privacidad
 
 Los resultados quedan en `resultados/`, en tu computadora, y git los ignora. El monitor solo se abre desde esa computadora. Cualquiera en tu Wi-Fi puede abrir la página del visor y ver el nombre del participante cargado: usá iniciales o un código. **Nunca adjuntes resultados reales ni informes médicos en un issue.**

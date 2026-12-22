@@ -1,0 +1,11 @@
+# Solo entra lo necesario: nunca resultados, certificados ni otros archivos de la carpeta
+*
+!server.py
+!visor.py
+!monitor.html
+!LICENSE
+!NOTICE
+!app
+# voces de macOS: no se pueden redistribuir (compose.yaml las toma de la carpeta si existen)
+app/es/audio/*.mp3
+app/audio/resume.mp3

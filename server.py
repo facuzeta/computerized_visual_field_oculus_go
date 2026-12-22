@@ -1,7 +1,7 @@
 """Sirve app/ por HTTPS en la red local, guarda los exámenes en resultados/ y abre el monitor
 en http://localhost:8080 (solo desde esta computadora). Uso: python3 server.py [ip] [puerto]
 Sin argumentos detecta la IP de la red local. El certificado se crea solo (requiere openssl)."""
-import hashlib, json, re, socket, ssl, subprocess, sys, threading
+import hashlib, json, os, re, socket, ssl, subprocess, sys, threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -9,7 +9,8 @@ from pathlib import Path
 import visor
 
 ROOT = Path(__file__).resolve().parent
-OUT = ROOT / "resultados"
+DATA = visor.DATA
+OUT = DATA / "resultados"
 MAX = 20 * 1024 * 1024
 LOCK = visor.LOCK
 (OUT / "en_vivo").mkdir(parents=True, exist_ok=True)
@@ -90,7 +91,7 @@ def local_ip():
 
 def ensure_cert(ip):
     """Certificado propio para esta IP. Se rehace si cambió la IP o vence en menos de un día."""
-    d = ROOT / "certs"; cert, key = d / "cert.pem", d / "key.pem"
+    d = DATA / "certs"; cert, key = d / "cert.pem", d / "key.pem"
     if cert.exists() and key.exists():
         r = subprocess.run(["openssl", "x509", "-in", cert, "-noout", "-checkend", "86400", "-ext", "subjectAltName"], capture_output=True, text=True)
         if r.returncode == 0 and f"Address:{ip}" in r.stdout.split(): return
@@ -99,10 +100,11 @@ def ensure_cert(ip):
                     "-addext", f"subjectAltName=IP:{ip}", "-keyout", key, "-out", cert], check=True, capture_output=True)
     key.chmod(0o600)
 
-ip, port = sys.argv[1] if len(sys.argv) > 1 else local_ip(), int(sys.argv[2]) if len(sys.argv) > 2 else 8443
+ip = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("VF_IP") or local_ip()
+port = int(sys.argv[2] if len(sys.argv) > 2 else os.environ.get("VF_PORT", 8443))
 ensure_cert(ip)
 ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-ctx.load_cert_chain(ROOT / "certs/cert.pem", ROOT / "certs/key.pem")
+ctx.load_cert_chain(DATA / "certs/cert.pem", DATA / "certs/key.pem")
 print(f"Visor:   https://{ip}:{port}\nMonitor: http://localhost:{visor.PORT}", flush=True)
 threading.Thread(target=visor.serve, daemon=True).start()
-Server((ip, port), partial(Handler, directory=str(ROOT / "app"))).serve_forever()
+Server((os.environ.get("VF_BIND", ip), port), partial(Handler, directory=str(ROOT / "app"))).serve_forever()

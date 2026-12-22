@@ -4,12 +4,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+DATA = Path(os.environ.get("VF_DATA", ROOT))   # resultados, certificado y examen cargado
 PORT = int(os.environ.get("VF_MONITOR_PORT", 8080))
 HOSTS = (f"localhost:{PORT}", f"127.0.0.1:{PORT}")
 LOCK = threading.Lock()
 LIVE = {}      # el examen más reciente: datos, última foto, estímulos y órdenes
 NEXT_ID = int(time.time() * 1000)
-CONFIG_FILE = ROOT / "config.json"
+CONFIG_FILE = DATA / "config.json"
 CONFIG = json.loads(CONFIG_FILE.read_text()) if CONFIG_FILE.exists() else {}   # examen cargado desde la Mac
 HEADSET = {}   # última consulta del visor: versión que tiene cargada y cuándo
 OPTIONS = {"eyes": ("R", "L", "R,L", "L,R"), "pattern": ("24-2", "30-2", "10-2"), "strategy": ("screen", "fast", "standard"), "size": ("III", "V"), "lang": ("es", "en")}
@@ -75,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.out(text, "application/json")
         if self.path == "/history":
             recs = []
-            for f in sorted((ROOT / "resultados").glob("*.json")):
+            for f in sorted((DATA / "resultados").glob("*.json")):
                 try: recs.append(json.loads(f.read_text()))
                 except ValueError: pass  # archivo a medio escribir: entra en la próxima vuelta
             return self.out(json.dumps(recs), "application/json")
@@ -109,4 +110,5 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
 def serve():
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    # En Docker escucha en todo el contenedor; compose.yaml lo publica solo en 127.0.0.1 de la computadora.
+    ThreadingHTTPServer((os.environ.get("VF_MONITOR_BIND", "127.0.0.1"), PORT), Handler).serve_forever()

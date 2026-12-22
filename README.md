@@ -40,6 +40,18 @@ python3 server.py
 
 Spanish voice clips are not included, for licensing reasons. On a Mac, `node tools/voces_macos.mjs` creates them (needs ffmpeg). Texts work without them.
 
+### With Docker
+
+Nothing else to install. On macOS or Linux:
+
+```
+./docker.sh
+```
+
+It finds your computer's IP, starts the server in the background and prints both addresses. Stop it with `./docker.sh down`. On Windows (not tested), in PowerShell, with your own IP: `$env:VF_IP="192.168.1.20"; docker compose up --build`.
+
+Results are kept in `resultados/`, outside the container. If your IP changes, run `./docker.sh` again. Use the provided `compose.yaml` rather than a plain `docker run -p 8080:8080`, which would expose the results to your network.
+
 ## Privacy
 
 Results stay in `resultados/` on your computer and are ignored by git. The monitor is only reachable from that computer. Anyone on your Wi-Fi can open the headset page and see the name of the loaded participant, so use initials or a code. **Never attach real results or medical reports to an issue.**
