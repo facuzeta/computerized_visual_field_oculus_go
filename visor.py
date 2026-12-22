@@ -1,5 +1,5 @@
 """Monitor en vivo y resultados, solo desde esta Mac: http://localhost:8080. Lo arranca server.py."""
-import json, os, threading, time
+import json, os, re, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -15,6 +15,13 @@ CONFIG = json.loads(CONFIG_FILE.read_text()) if CONFIG_FILE.exists() else {}   #
 HEADSET = {}   # última consulta del visor: versión que tiene cargada y cuándo
 OPTIONS = {"eyes": ("R", "L", "R,L", "L,R"), "pattern": ("24-2", "30-2", "10-2"), "strategy": ("screen", "fast", "standard"), "size": ("III", "V"), "lang": ("es", "en")}
 TOGGLES = ("practice", "fixLarge", "audio")
+
+def clean(v):
+    """Los datos llegan por la red local: saca de los textos lo que el tablero podría interpretar como HTML."""
+    if isinstance(v, str): return re.sub(r"<(?=[A-Za-z/!?])", "‹", v).replace('"', "”")
+    if isinstance(v, list): return [clean(x) for x in v]
+    if isinstance(v, dict): return {k: clean(x) for k, x in v.items()}
+    return v
 
 def config_for_headset(version):
     with LOCK:
@@ -72,12 +79,12 @@ class Handler(BaseHTTPRequestHandler):
                     d["age"] = time.time() - d.pop("at")
                 d["config"] = CONFIG
                 d["headset"] = {"v": HEADSET["v"], "age": time.time() - HEADSET["at"]} if HEADSET else None
-                text = json.dumps(d)
+                text = json.dumps(clean(d))
             return self.out(text, "application/json")
         if self.path == "/history":
             recs = []
             for f in sorted((DATA / "resultados").glob("*.json")):
-                try: recs.append(json.loads(f.read_text()))
+                try: recs.append(clean(json.loads(f.read_text())))
                 except ValueError: pass  # archivo a medio escribir: entra en la próxima vuelta
             return self.out(json.dumps(recs), "application/json")
         self.send_error(404)

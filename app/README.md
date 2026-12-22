@@ -1,3 +1,5 @@
+> This is the original vf-quest README, kept for its description of the method. The code here is modified (see `../NOTICE`), and the `test/` and `tools/` folders it mentions are only in the [original repository](https://github.com/Ash-Pera/vf-quest). To run this project, see the [main README](../README.md).
+
 # vf-quest: home 30-2 visual field test for Meta Quest 3 (WebXR)
 
 **Uncalibrated. Not a medical device.** A self-tracking trend tool between clinic visits.
