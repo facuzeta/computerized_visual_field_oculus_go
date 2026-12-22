@@ -6,6 +6,16 @@ Un test casero de campo visual (campimetría) que corre en el navegador de un Oc
 
 > **No es un dispositivo médico. No está calibrado ni validado clínicamente.** No sirve para diagnosticar ni para descartar nada, y no reemplaza el campo visual del consultorio. Un resultado normal no garantiza nada. Ante un cambio en la visión, consultá a un médico.
 
+**Campo normal (simulado)**
+
+![Campo normal (simulado)](docs/normal-es.png)
+
+**Defecto arriba, del lado temporal (examen de ejemplo, sin datos personales)**
+
+![Defecto arriba, del lado temporal (examen de ejemplo, sin datos personales)](docs/defect-es.png)
+
+*Resultados de tamizaje de un ojo izquierdo. Verde = visto, medio naranja = visto solo con la luz más fuerte, rojo = no visto. El triángulo marca la mancha ciega, donde no ver es normal.*
+
 ## Qué hace
 
 - Patrones 24-2, 30-2 y 10-2. Tamizaje (2 a 4 min por ojo) o medición de umbral (unos 9 o 12 min).

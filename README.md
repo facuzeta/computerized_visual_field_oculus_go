@@ -6,6 +6,16 @@ A home visual field test (perimetry) that runs in the browser of an Oculus Go, w
 
 > **Not a medical device. Not calibrated, not clinically validated.** It cannot diagnose or rule out anything, and it does not replace a clinic visual field test. A normal result proves nothing. If you notice a change in vision, see a doctor.
 
+**Normal field (simulated)**
+
+![Normal field (simulated)](docs/normal-en.png)
+
+**Defect in the upper temporal area (example test, no personal data)**
+
+![Defect in the upper temporal area (example test, no personal data)](docs/defect-en.png)
+
+*Screening results for a left eye. Green = seen, half orange = seen only at brightest, red = not seen. The triangle marks the blind spot, where not seeing is normal.*
+
 ## What it does
 
 - 24-2, 30-2 and 10-2 patterns. Screening (2–4 min per eye) or threshold strategies (about 9 or 12 min).
