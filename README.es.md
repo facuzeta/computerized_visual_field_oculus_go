@@ -12,6 +12,7 @@ Un test casero de campo visual (campimetría) que corre en el navegador de un Oc
 - El operador carga el examen en la computadora; el participante solo aprieta **Comenzar el test**.
 - Monitor en vivo: lo que se le muestra, cada vez que aprieta y el mapa parcial.
 - El Go no tiene seguimiento ocular. Si el participante avisa que movió la vista, el operador anula esa luz y el punto se vuelve a medir.
+- Resumen por cuadrante con su evolución y factor de fiabilidad según los controles.
 - Historial por persona, comparación entre exámenes y exportación a PDF, JSON y CSV.
 - Tablero y pantallas del participante en español o inglés, por separado.
 

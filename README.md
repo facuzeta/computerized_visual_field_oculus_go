@@ -12,6 +12,7 @@ A home visual field test (perimetry) that runs in the browser of an Oculus Go, w
 - The operator sets up the test on the computer; the participant only presses **Start the test**.
 - Live monitor: what the participant is being shown, each button press and the partial map.
 - The Go has no eye tracker. If the participant says they looked away, the operator annuls that light and the point is measured again.
+- Summary by quadrant with its history, and a reliability factor from the check trials.
 - History per person, comparison between tests, PDF/JSON/CSV export.
 - Dashboard and participant screens in Spanish or English, chosen separately.
 

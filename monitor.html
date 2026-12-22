@@ -15,6 +15,8 @@
   #vNums { color: var(--dim); font-size: .9rem; font-variant-numeric: tabular-nums; margin: 10px 0; }
   #vFilas { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; } #vFilas td, #vFilas th { text-align: left; padding: 5px 10px 5px 0; border-top: 1px solid var(--line); height: 34px; } #vFilas th { color: var(--dim); font-weight: 500; }
   #vFilas tr.nula td { color: var(--dim); text-decoration: line-through; } #vFilas tr.nula td.q { text-decoration: none; } #vFilas button { padding: 3px 10px; font-size: .82rem; }
+  .cuad { margin: 14px 0; } .cuad table { width: 100%; border-collapse: collapse; margin: 6px 0; } .cuad th, .cuad td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line, #2a2f3a); font-variant-numeric: tabular-nums; }
+  .cuad th { font-weight: 500; font-size: 13px; color: var(--dim); } .cuad .este td { font-weight: 700; }
 </style>
 <select id="idioma" aria-label="Idioma / Language" class="noprint"><option value="es">Español</option><option value="en">English</option></select>
 <section id="cargar">
@@ -70,6 +72,13 @@
     'No se pudo cargar': 'Could not send', 'Hay cambios sin cargar. En el visor sigue': 'There are changes not sent yet. The headset still has', 'Completá los datos y cargalos': 'Fill in the details and send them',
     'Hay un examen en curso. Esto vale para el próximo.': 'A test is running. This applies to the next one.', 'Guardado, pero el visor no está conectado. Abrí la página en el visor.': 'Saved, but the headset is not connected. Open the page in the headset.',
     '✓ Cargado en el visor': '✓ Loaded in the headset', 'Ya puede comenzar.': 'Ready to start.',
+    'Por cuadrante': 'By quadrant', 'Arriba temporal': 'Upper temporal', 'Arriba nasal': 'Upper nasal', 'Abajo temporal': 'Lower temporal', 'Abajo nasal': 'Lower nasal', 'Fecha': 'Date', 'este': 'this one',
+    'Factor de fiabilidad': 'Reliability factor', 'parcial': 'partial', 'sin medir': 'not measured',
+    'Puntos vistos sobre los medidos, sin la zona de la mancha ciega.': 'Points seen out of those tested, leaving out the blind spot area.',
+    'Promedio en dB nominales, sin la zona de la mancha ciega. No son los dB del consultorio.': 'Mean in nominal dB, leaving out the blind spot area. These are not clinic dB.',
+    'Temporal = hacia la sien; nasal = hacia la nariz. Solo se listan exámenes del mismo tipo y configuración. Una diferencia chica entre fechas puede ser variación normal.': 'Temporal = towards the temple; nasal = towards the nose. Only tests of the same type and settings are listed. A small difference between dates can be normal variation.',
+    'Factor de fiabilidad: respuestas equivocadas en los controles; más bajo es mejor.': 'Reliability factor: wrong answers on the check trials; lower is better.',
+    'Es parcial porque falta medir los falsos positivos o los falsos negativos.': 'It is partial because false positives or false negatives were not measured.',
     'Se repiten en los dos': 'Repeated in both', 'Solo en el primero': 'Only in the first', 'Solo en el segundo': 'Only in the second', 'ninguno': 'none', 'Primero': 'First', 'Segundo': 'Second',
     'Círculo rojo = falló en los dos. Círculo punteado = falló solo en ese. No se cuenta la zona de la mancha ciega.': 'Red circle = missed in both. Dashed circle = missed only in that one. The blind spot area is not counted.',
     'Que un punto se repita lo hace más creíble, pero no es un diagnóstico; que no se repita tampoco descarta un problema.': 'A repeated point is more credible, but it is not a diagnosis; a point that does not repeat does not rule out a problem either.',
@@ -299,11 +308,30 @@
     d.innerHTML = `<div class="maps">${fig('Primero', u, su)}${fig('Segundo', v, sv)}</div>${fila('Se repiten en los dos', ambos)}${fila('Solo en el primero', su)}${fila('Solo en el segundo', sv)}<p class="fine">${T('Círculo rojo = falló en los dos. Círculo punteado = falló solo en ese. No se cuenta la zona de la mancha ciega.')} ${T('Que un punto se repita lo hace más creíble, pero no es un diagnóstico; que no se repita tampoco descarta un problema.')}</p>`;
     card.querySelector('.actions').after(d);
   }
+  // ---- promedio por cuadrante y factor de fiabilidad ----
+  const CUAD = [['Arriba temporal', 1, 1], ['Arriba nasal', 0, 1], ['Abajo temporal', 1, 0], ['Abajo nasal', 0, 0]];
+  function cuadrante(r, temporal, arriba) {
+    const l = r.points.filter(p => !p.extra && !p.nearBlindSpot && p.est !== null && (r.eye === 'R' ? p.x > 0 : p.x < 0) === !!temporal && p.y > 0 === !!arriba);
+    if (!l.length) return '–';
+    return stratOf(r) === 'screen' ? `${l.filter(p => p.cat === 'seen').length}/${l.length}` : (l.reduce((a, p) => a + Math.max(r.floorDb, p.est), 0) / l.length).toFixed(1);
+  }
+  function resumen(card, r) {
+    const q = r.reliability, n = q.falsePosTrials + q.falseNegTrials, k = q.falsePos + q.falseNeg, parcial = !q.falsePosTrials || !q.falseNegTrials;
+    card.querySelector('.tiles').insertAdjacentHTML('beforeend', tile(T('Factor de fiabilidad'), n ? `${Math.round(100 * k / n)}% <small>${k}/${n}${parcial ? ' · ' + T('parcial') : ''}</small>` : `<small>${T('sin medir')}</small>`));
+    if (r.pattern === 'BS') return;
+    const igual = h => h.startedAt !== r.startedAt && personOf(r) && personOf(h) === personOf(r) && h.eye === r.eye && h.pattern === r.pattern && stratOf(h) === stratOf(r) && !!h.simulated === !!r.simulated && h.complete && sameSetup(h, r);
+    const filas = loadHist().filter(igual).concat(r).sort((a, b) => a.startedAt < b.startedAt ? 1 : -1);
+    const d = document.createElement('div'); d.className = 'cuad';
+    d.innerHTML = `<b>${T('Por cuadrante')}</b><table><tr><th>${T('Fecha')}</th>${CUAD.map(c => `<th>${T(c[0])}</th>`).join('')}</tr>${filas.map(h => `<tr${h === r ? ' class="este"' : ''}><td>${esc(fmtDate(h.startedAt))}${h === r && filas.length > 1 ? ' · ' + T('este') : ''}</td>${CUAD.map(c => `<td>${cuadrante(h, c[1], c[2])}</td>`).join('')}</tr>`).join('')}</table>
+      <p class="fine">${T(stratOf(r) === 'screen' ? 'Puntos vistos sobre los medidos, sin la zona de la mancha ciega.' : 'Promedio en dB nominales, sin la zona de la mancha ciega. No son los dB del consultorio.')} ${T('Temporal = hacia la sien; nasal = hacia la nariz. Solo se listan exámenes del mismo tipo y configuración. Una diferencia chica entre fechas puede ser variación normal.')}</p>
+      <p class="fine">${T('Factor de fiabilidad: respuestas equivocadas en los controles; más bajo es mejor.')}${n && parcial ? ' ' + T('Es parcial porque falta medir los falsos positivos o los falsos negativos.') : ''}</p>`;
+    card.querySelector('.maps').before(d);
+  }
   const mostrar = window.showResults;
   window.showResults = (list, scroll) => {
     mostrar(list, scroll);
     document.querySelectorAll('#results .eye').forEach(card => {
-      const r = list[+card.dataset.idx], sel = card.querySelector('.cmp'); if (stratOf(r) !== 'screen') return;
+      const r = list[+card.dataset.idx], sel = card.querySelector('.cmp'); resumen(card, r); if (stratOf(r) !== 'screen') return;
       const otros = !personOf(r) ? [] : loadHist().filter(h => h.startedAt !== r.startedAt && personOf(h) === personOf(r) && h.eye === r.eye && h.pattern === r.pattern && stratOf(h) === 'screen' && h.complete && sameSetup(h, r)).sort((a, b) => a.startedAt < b.startedAt ? 1 : -1);
       if (!otros.length) { sel.options[0].textContent = T('No hay otro tamizaje igual para comparar'); sel.disabled = true; return; }
       otros.forEach(h => sel.add(new Option(fmtDate(h.startedAt), h.startedAt)));
